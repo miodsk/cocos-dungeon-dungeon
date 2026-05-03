@@ -1,62 +1,34 @@
 import {_decorator,} from 'cc';
 import {EventManagerInstance} from "db://assets/Runtime/EventManager";
 import {CONTROLLER_ENUM, DIRECTION_ENUM, ENTITY_STATE_ENUM, ENTITY_TYPE_ENUM, EVENT_ENUM} from "db://assets/Enums";
-import {TILE_HEIGHT, TILE_WIDTH} from "db://assets/Scripts/Tile/TileManager";
 import {WoodenSkeletonStateMachine} from "../WoodenSkeleton/WoodenSkeletonStateMachine";
 import {EntityManager} from "db://assets/Base/EntityManager";
 import {DataManagerInstance} from "db://assets/Runtime/DataManager";
+import {EnemyManager} from "db://assets/Base/EnemyManager";
+import {IEntity} from "db://assets/Levels";
 
 const {ccclass, property} = _decorator;
 
-@ccclass('DoorManager')
-export class WoodenSkeletonManager extends EntityManager {
+@ccclass('WoodenSkeletonManager')
+export class WoodenSkeletonManager extends EnemyManager {
 
 
-    async init({x, y}: { x: number, y: number }) {
+    async init(params: IEntity) {
 
         this.fsm = this.addComponent(WoodenSkeletonStateMachine)
         await this.fsm.init()
-        await super.init({
-            x,
-            y,
-            direction: DIRECTION_ENUM.TOP,
-            state: ENTITY_STATE_ENUM.IDLE,
-            type: ENTITY_TYPE_ENUM.ENEMY,
-            id: `woodenSkeleton_${x}_${y}`,
-        })
-        EventManagerInstance.on(EVENT_ENUM.PLAYER_MOVE_END, this.changeDirection, this)
+        await super.init(params)
         EventManagerInstance.on(EVENT_ENUM.PLAYER_MOVE_END, this.attack, this)
-        EventManagerInstance.on(EVENT_ENUM.PLAYER_BORN, this.changeDirection, this)
-        EventManagerInstance.on(EVENT_ENUM.ATTACK_ENEMY, this.dead, this)
-        this.changeDirection(true)
-
     }
 
     onDestroy() {
         super.onDestroy()
-        EventManagerInstance.off(EVENT_ENUM.PLAYER_MOVE_END, this.changeDirection,)
-        EventManagerInstance.off(EVENT_ENUM.PLAYER_MOVE_END, this.attack,)
-        EventManagerInstance.off(EVENT_ENUM.PLAYER_BORN, this.changeDirection,)
-        EventManagerInstance.off(EVENT_ENUM.ATTACK_ENEMY, this.dead,)
+        EventManagerInstance.off(EVENT_ENUM.PLAYER_MOVE_END, this.attack, this)
     }
 
-    changeDirection(isInit: boolean = false) {
-        if (!DataManagerInstance.player) return
-        if (this.state === ENTITY_STATE_ENUM.DEAD) return
-        console.log(`木骷髅${this.id}改变方向`, this.state)
-        const {x: playerX, y: playerY} = DataManagerInstance.player
-        const disX = Math.abs(this.x - playerX)
-        const disY = Math.abs(this.y - playerY)
-        if (playerX >= this.x && playerY <= this.y) {
-            disY > disX ? this.direction = DIRECTION_ENUM.TOP : this.direction = DIRECTION_ENUM.RIGHT
-        } else if (playerX <= this.x && playerY <= this.y) {
-            disY > disX ? this.direction = DIRECTION_ENUM.TOP : this.direction = DIRECTION_ENUM.LEFT
-        } else if (playerX <= this.x && playerY >= this.y) {
-            disY > disX ? this.direction = DIRECTION_ENUM.BOTTOM : this.direction = DIRECTION_ENUM.LEFT
-        } else if (playerX >= this.x && playerY >= this.y) {
-            disY > disX ? this.direction = DIRECTION_ENUM.BOTTOM : this.direction = DIRECTION_ENUM.RIGHT
-        }
-        this.state = ENTITY_STATE_ENUM.IDLE
+    dead(id: string) {
+        super.dead(id)
+        EventManagerInstance.off(EVENT_ENUM.PLAYER_MOVE_END, this.attack, this)
     }
 
     attack() {
@@ -71,13 +43,6 @@ export class WoodenSkeletonManager extends EntityManager {
         }
     }
 
-    dead(id: string) {
-        if (id !== this.id) return
-        if (this.state === ENTITY_STATE_ENUM.DEAD) return
-        console.log('木骷髅触发死亡事件')
-        EventManagerInstance.emit(EVENT_ENUM.DOOR_OPEN)
-        this.state = ENTITY_STATE_ENUM.DEAD
-    }
 
     update(deltaTime: number) {
         super.update(deltaTime)
@@ -85,5 +50,4 @@ export class WoodenSkeletonManager extends EntityManager {
 
 
 }
-
 

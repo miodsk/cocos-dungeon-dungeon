@@ -54,6 +54,7 @@ export class WoodenSkeletonStateMachine extends StateMachine {
         // IDLE / TURN_LEFT / BLOCKFONT 是触发器
         // DIRECTION 是持续型参数，用来决定具体播放哪个方向的动画
         this.params.set(PARAM_NAME_ENUM.IDLE, getInitParamsTrigger(false))
+        this.params.set(PARAM_NAME_ENUM.ATTACK, getInitParamsTrigger(false))
         this.params.set(PARAM_NAME_ENUM.DIRECTION, getInitParamsNumber())
         this.params.set(PARAM_NAME_ENUM.DEAD, getInitParamsBoolean())
     }
@@ -64,20 +65,30 @@ export class WoodenSkeletonStateMachine extends StateMachine {
         // 例如 IDLE -> IdleSubStateMachine
         // 然后子状态机内部再按 DIRECTION 选 top / right / bottom / left
         this.stateMachines.set(PARAM_NAME_ENUM.IDLE, new IdleSubStateMachine(this))
+        this.stateMachines.set(PARAM_NAME_ENUM.ATTACK, new AttackSubStateMachine(this))
         this.stateMachines.set(PARAM_NAME_ENUM.DEAD, new DeadSubStateMachine(this))
 
     }
 
     initAnimationEvent() {
 
-
+        this.animationComponent.on(Animation.EventType.FINISHED, () => {
+            const name = this.animationComponent.defaultClip.name
+            const whiteList = ['attack']
+            if (whiteList.some(item => name.includes(item))) {
+                this.setParams(PARAM_NAME_ENUM.IDLE, true)
+            }
+        })
     }
 
     run() {
         switch (this.currentState) {
             case this.stateMachines.get(PARAM_NAME_ENUM.ATTACK):
+            case this.stateMachines.get(PARAM_NAME_ENUM.DEAD):
             case this.stateMachines.get(PARAM_NAME_ENUM.IDLE):
-                if (this.params.get(PARAM_NAME_ENUM.DEAD).value) {
+                if (this.params.get(PARAM_NAME_ENUM.ATTACK).value) {
+                    this.currentState = this.stateMachines.get(PARAM_NAME_ENUM.ATTACK)
+                } else if (this.params.get(PARAM_NAME_ENUM.DEAD).value) {
                     this.currentState = this.stateMachines.get(PARAM_NAME_ENUM.DEAD)
                 } else if (this.params.get(PARAM_NAME_ENUM.IDLE).value) {
                     this.currentState = this.stateMachines.get(PARAM_NAME_ENUM.IDLE)

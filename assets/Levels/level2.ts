@@ -1,5 +1,6 @@
-import {TILE_TYPE_ENUM,} from '../Enums/index';
-import {ILevel} from './index';
+import {TILE_TYPE_ENUM, DIRECTION_ENUM, ENTITY_TYPE_ENUM, ENTITY_STATE_ENUM} from '../Enums';
+import {IEntity, ILevel,} from './index';
+import {ISpike as ISpikes} from "db://assets/Scripts/Spikes/SpikesManager";
 
 const mapInfo = [
     [
@@ -184,10 +185,54 @@ const mapInfo = [
     ],
 ];
 
+const player: IEntity = {
+    x: 2,
+    y: 0,
+    direction: DIRECTION_ENUM.BOTTOM,
+    state: ENTITY_STATE_ENUM.IDLE,
+    type: ENTITY_TYPE_ENUM.PLAYER,
+    id: 'player',
+};
+
+const enemies: Array<IEntity> = [
+    {
+        x: 3,
+        y: 2,
+        direction: DIRECTION_ENUM.TOP,
+        state: ENTITY_STATE_ENUM.IDLE,
+        type: ENTITY_TYPE_ENUM.SKELETON_WOODEN,
+        id: `skeleton_${3}_${2}`,
+    },
+    {
+        x: 4,
+        y: 3,
+        direction: DIRECTION_ENUM.TOP,
+        state: ENTITY_STATE_ENUM.IDLE,
+        type: ENTITY_TYPE_ENUM.SKELETON_WOODEN,
+        id: `skeleton_${4}_${3}`,
+    },
+];
+
+const spikes: Array<ISpikes> = [];
+
+const bursts: Array<IEntity> = [];
+
+const door: IEntity = {
+    x: 5,
+    y: 3,
+    direction: DIRECTION_ENUM.LEFT,
+    state: ENTITY_STATE_ENUM.IDLE,
+    type: ENTITY_TYPE_ENUM.DOOR,
+    id: 'door',
+};
 
 const level: ILevel = {
     mapInfo,
-
+    player,
+    enemies,
+    spikes,
+    bursts,
+    door,
 };
 
 export default level;

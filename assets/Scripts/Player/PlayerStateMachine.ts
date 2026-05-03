@@ -26,6 +26,7 @@ import {BlockTurnLeftSubStateMachine} from "db://assets/Scripts/Player/BlockTurn
 import {BlockTurnRightSubStateMachine} from "db://assets/Scripts/Player/BlockTurnRightSubStateMachine";
 import {DeadSubStateMachine} from "db://assets/Scripts/Player/DeadSubStateMachine";
 import {AttackSubStateMachine} from "db://assets/Scripts/Player/AttackSubStateMachine";
+import {AirDeadSubStateMachine} from "db://assets/Scripts/Player/AirDeadSubStateMachine";
 
 export const getInitParamsNumber = (value: number = 0): IParamsValue => {
     return {
@@ -68,6 +69,7 @@ export class PlayerStateMachine extends StateMachine {
         this.params.set(PARAM_NAME_ENUM.BLOCKTURNRIGHT, getInitParamsTrigger(false))
         this.params.set(PARAM_NAME_ENUM.DIRECTION, getInitParamsNumber())
         this.params.set(PARAM_NAME_ENUM.DEAD, getInitParamsTrigger(false))
+        this.params.set(PARAM_NAME_ENUM.AIRDEAD, getInitParamsTrigger(false))
         this.params.set(PARAM_NAME_ENUM.ATTACK, getInitParamsTrigger(false))
     }
 
@@ -86,7 +88,9 @@ export class PlayerStateMachine extends StateMachine {
         this.stateMachines.set(PARAM_NAME_ENUM.BLOCKTURNLEFT, new BlockTurnLeftSubStateMachine(this))
         this.stateMachines.set(PARAM_NAME_ENUM.BLOCKTURNRIGHT, new BlockTurnRightSubStateMachine(this))
         this.stateMachines.set(PARAM_NAME_ENUM.DEAD, new DeadSubStateMachine(this))
+        this.stateMachines.set(PARAM_NAME_ENUM.AIRDEAD, new AirDeadSubStateMachine(this))
         this.stateMachines.set(PARAM_NAME_ENUM.ATTACK, new AttackSubStateMachine(this))
+
     }
 
     initAnimationEvent() {
@@ -114,6 +118,7 @@ export class PlayerStateMachine extends StateMachine {
             case this.stateMachines.get(PARAM_NAME_ENUM.BLOCKTURNLEFT):
             case this.stateMachines.get(PARAM_NAME_ENUM.BLOCKTURNRIGHT):
             case this.stateMachines.get(PARAM_NAME_ENUM.DEAD):
+            case this.stateMachines.get(PARAM_NAME_ENUM.AIRDEAD):
             case this.stateMachines.get(PARAM_NAME_ENUM.ATTACK):
             case this.stateMachines.get(PARAM_NAME_ENUM.IDLE):
                 // TURN_LEFT 优先级高于 IDLE：
@@ -138,6 +143,8 @@ export class PlayerStateMachine extends StateMachine {
                     this.currentState = this.stateMachines.get(PARAM_NAME_ENUM.IDLE)
                 } else if (this.params.get(PARAM_NAME_ENUM.DEAD).value) {
                     this.currentState = this.stateMachines.get(PARAM_NAME_ENUM.DEAD)
+                } else if (this.params.get(PARAM_NAME_ENUM.AIRDEAD).value) {
+                    this.currentState = this.stateMachines.get(PARAM_NAME_ENUM.AIRDEAD)
                 } else if (this.params.get(PARAM_NAME_ENUM.ATTACK).value) {
                     this.currentState = this.stateMachines.get(PARAM_NAME_ENUM.ATTACK)
                 }

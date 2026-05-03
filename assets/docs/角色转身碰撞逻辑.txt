@@ -1,0 +1,25 @@
+入口：inputHandle（第 185 行）
+玩家按下方向键
+  → willAttack()? 有敌人在前方2格 → 攻击，结束
+  → willBlock()?  前方被挡 → 播放阻挡动画，结束
+  → move()        没挡 → 真正移动
+核心：willBlock 判定能否走
+每个方向（TOP / BOTTOM / LEFT / RIGHT）逻辑完全一致，分三步：
+第一步：算位置
+getMoveOffset(方向) → {dx, dy}
+角色下格 = (x+dx, y+dy)        // 角色移动 1 格
+武器下格 = (x+dx*2, y+dy*2)    // 武器伸到前方 2 格
+第二步：检查角色下格
+越界了？              → blockMove（阻挡动画）
+不是地板(moveAble)？   → blockMove
+第三步：检查武器下格（仅在面朝方向移动时）
+if (!isForwardMove(input)) → 跳过武器检查，直接放行
+（转身后走路不算"面朝"，武器不延伸）
+武器下格越界了？        → blockMove
+武器下格墙壁(turnAble=false)？ → blockMove
+三步全过 → return false（不阻挡）→ 进入 move()
+---
+悬崖为什么能过武器但不能站？
+- 角色下格是悬崖：moveAble = false → 第二步挡下
+- 角色前面是地板，武器下格是悬崖：moveAble = true 角色能站，turnAble = true 武器也能延伸 → 畅通
+- 角色前面是地板，武器下格是墙壁：turnAble = false → 第三步挡下

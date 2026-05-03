@@ -70,13 +70,6 @@ export class DoorStateMachine extends StateMachine {
 
     initAnimationEvent() {
 
-        this.animationComponent.on(Animation.EventType.FINISHED, () => {
-            const name = this.animationComponent.defaultClip.name
-            const whiteList = ['attack']
-            if (whiteList.some(item => name.includes(item))) {
-                this.setParams(PARAM_NAME_ENUM.IDLE, true)
-            }
-        })
     }
 
     run() {

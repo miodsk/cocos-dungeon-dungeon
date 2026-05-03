@@ -4,6 +4,7 @@ import {CONTROLLER_ENUM, DIRECTION_ENUM, ENTITY_STATE_ENUM, ENTITY_TYPE_ENUM, EV
 import {PlayerStateMachine} from "db://assets/Scripts/Player/PlayerStateMachine";
 import {EntityManager} from "db://assets/Base/EntityManager";
 import {DataManagerInstance} from "db://assets/Runtime/DataManager";
+import {IEntity} from "db://assets/Levels";
 
 
 const {ccclass, property} = _decorator;
@@ -16,17 +17,17 @@ export class PlayerManager extends EntityManager {
     isMoving: boolean = false
     private readonly speed = 1 / 10
 
-    async init() {
+    async init(params: IEntity) {
         // PlayerManager 是“输入 + 位置 + 碰撞”这一层。
         // 真正负责角色动画切换的是 PlayerStateMachine。
         this.fsm = this.addComponent(PlayerStateMachine)
         await this.fsm.init()
         await super.init({
-            x: 2,
-            y: 8,
-            direction: DIRECTION_ENUM.TOP,
-            state: ENTITY_STATE_ENUM.IDLE,
-            type: ENTITY_TYPE_ENUM.PLAYER,
+            x: params.x,
+            y: params.y,
+            direction: params.direction,
+            state: params.state,
+            type: params.type,
             id: 'player'
         })
         this.targetX = this.x
@@ -39,7 +40,9 @@ export class PlayerManager extends EntityManager {
     }
 
     onDestroy() {
-        EventManagerInstance.off(EVENT_ENUM.PLAYER_CTRL, this.inputHandle)
+        super.onDestroy()
+        EventManagerInstance.off(EVENT_ENUM.PLAYER_CTRL, this.inputHandle, this)
+        EventManagerInstance.off(EVENT_ENUM.ATTACK_PLAYER, this.dead, this)
     }
 
     update(deltaTime: number) {
@@ -186,11 +189,13 @@ export class PlayerManager extends EntityManager {
         // 输入处理分两步：
         // 1. willBlock：判断这次操作是否被地形阻挡
         // 2. move：如果不阻挡，再修改 target 或方向/状态
-
-
+        
         if (this.state === ENTITY_STATE_ENUM.DEAD || this.state === ENTITY_STATE_ENUM.AIRDEAD) return
         const id = this.willAttack(inputDirection)
         if (id) {
+            EventManagerInstance.emit(EVENT_ENUM.RECORD_STEP)
+            this.state = ENTITY_STATE_ENUM.ATTACK
+            EventManagerInstance.emit(EVENT_ENUM.PLAYER_MOVE_END)
             EventManagerInstance.emit(EVENT_ENUM.ATTACK_ENEMY, id)
             return
         }
@@ -203,12 +208,32 @@ export class PlayerManager extends EntityManager {
         // 这里的职责不是“真正移动”，而是只做碰撞/转身可行性判断。
         const {targetX: currentX, targetY: currentY, direction} = this
         const tileInfo = DataManagerInstance.tileInfo
+        const bursts = DataManagerInstance.bursts.filter(burst => burst.state !== ENTITY_STATE_ENUM.DEAD)
+
         switch (inputDirection) {
             case CONTROLLER_ENUM.TOP:
                 const topOffset = this.getMoveOffset(inputDirection)
                 const topPlayerNextX = currentX + topOffset.dx
                 const topPlayerNextY = currentY + topOffset.dy
                 console.log('玩家朝上移动', '玩家目标位置', topPlayerNextX, topPlayerNextY)
+
+                for (const burst of bursts) {
+                    const {x: burstX, y: burstY} = burst
+                    const topWeaponNextX = currentX + topOffset.dx * 2
+                    const topWeaponNextY = currentY + topOffset.dy * 2
+                    const topWeaponNextTile = tileInfo[topWeaponNextX][topWeaponNextY]
+                    if (this.isForwardMove(inputDirection)) {
+                        if ((burstX === topPlayerNextX && burstY === topPlayerNextY) && (!topWeaponNextTile || topWeaponNextTile.turnAble)
+                        ) {
+                            return false
+                        }
+                    } else {
+                        if (burstX === topPlayerNextX && burstY === topPlayerNextY) {
+                            return false
+                        }
+                    }
+
+                }
                 if (this.isOutOfBounds(topPlayerNextX, topPlayerNextY)) {
                     console.log('玩家朝上移动被阻挡，原因：角色越界')
                     return this.blockMove(inputDirection)
@@ -261,6 +286,24 @@ export class PlayerManager extends EntityManager {
                 const bottomPlayerNextX = currentX + bottomOffset.dx
                 const bottomPlayerNextY = currentY + bottomOffset.dy
                 console.log('玩家朝下移动', '玩家目标位置', bottomPlayerNextX, bottomPlayerNextY)
+
+                for (const burst of bursts) {
+                    const {x: burstX, y: burstY} = burst
+                    const bottomWeaponNextX = currentX + bottomOffset.dx * 2
+                    const bottomWeaponNextY = currentY + bottomOffset.dy * 2
+                    const bottomWeaponNextTile = tileInfo[bottomWeaponNextX]?.[bottomWeaponNextY]
+                    if (this.isForwardMove(inputDirection)) {
+                        if ((burstX === bottomPlayerNextX && burstY === bottomPlayerNextY) && (!bottomWeaponNextTile || bottomWeaponNextTile.turnAble)
+                        ) {
+                            return false
+                        }
+                    } else {
+                        if (burstX === bottomPlayerNextX && burstY === bottomPlayerNextY) {
+                            return false
+                        }
+                    }
+
+                }
                 if (this.isOutOfBounds(bottomPlayerNextX, bottomPlayerNextY)) {
                     console.log('玩家朝下移动被阻挡，原因：角色越界')
                     return this.blockMove(inputDirection)
@@ -287,6 +330,24 @@ export class PlayerManager extends EntityManager {
                 const leftPlayerNextX = currentX + leftOffset.dx
                 const leftPlayerNextY = currentY + leftOffset.dy
                 console.log('玩家朝左移动', '玩家目标位置', leftPlayerNextX, leftPlayerNextY)
+
+                for (const burst of bursts) {
+                    const {x: burstX, y: burstY} = burst
+                    const leftWeaponNextX = currentX + leftOffset.dx * 2
+                    const leftWeaponNextY = currentY + leftOffset.dy * 2
+                    const leftWeaponNextTile = tileInfo[leftWeaponNextX]?.[leftWeaponNextY]
+                    if (this.isForwardMove(inputDirection)) {
+                        if ((burstX === leftPlayerNextX && burstY === leftPlayerNextY) && (!leftWeaponNextTile || leftWeaponNextTile.turnAble)
+                        ) {
+                            return false
+                        }
+                    } else {
+                        if (burstX === leftPlayerNextX && burstY === leftPlayerNextY) {
+                            return false
+                        }
+                    }
+
+                }
                 if (this.isOutOfBounds(leftPlayerNextX, leftPlayerNextY)) {
                     console.log('玩家朝左移动被阻挡，原因：角色越界')
                     return this.blockMove(inputDirection)
@@ -313,6 +374,24 @@ export class PlayerManager extends EntityManager {
                 const rightPlayerNextX = currentX + rightOffset.dx
                 const rightPlayerNextY = currentY + rightOffset.dy
                 console.log('玩家朝右移动', '玩家目标位置', rightPlayerNextX, rightPlayerNextY)
+
+                for (const burst of bursts) {
+                    const {x: burstX, y: burstY} = burst
+                    const rightWeaponNextX = currentX + rightOffset.dx * 2
+                    const rightWeaponNextY = currentY + rightOffset.dy * 2
+                    const rightWeaponNextTile = tileInfo[rightWeaponNextX]?.[rightWeaponNextY]
+                    if (this.isForwardMove(inputDirection)) {
+                        if ((burstX === rightPlayerNextX && burstY === rightPlayerNextY) && (!rightWeaponNextTile || rightWeaponNextTile.turnAble)
+                        ) {
+                            return false
+                        }
+                    } else {
+                        if (burstX === rightPlayerNextX && burstY === rightPlayerNextY) {
+                            return false
+                        }
+                    }
+
+                }
                 if (this.isOutOfBounds(rightPlayerNextX, rightPlayerNextY)) {
                     console.log('玩家朝右移动被阻挡，原因：角色越界')
                     return this.blockMove(inputDirection)
@@ -372,22 +451,18 @@ export class PlayerManager extends EntityManager {
             if (enemyState === ENTITY_STATE_ENUM.DEAD) continue
             if (inputDirection === CONTROLLER_ENUM.TOP && this.direction === DIRECTION_ENUM.TOP && enemyX === this.x && enemyY === this.y - 2) {
                 console.log('玩家朝上攻击敌人')
-                this.state = ENTITY_STATE_ENUM.ATTACK
                 return enemyId
             }
             if (inputDirection === CONTROLLER_ENUM.BOTTOM && this.direction === DIRECTION_ENUM.BOTTOM && enemyX === this.x && enemyY === this.y + 2) {
                 console.log('玩家朝下攻击敌人')
-                this.state = ENTITY_STATE_ENUM.ATTACK
                 return enemyId
             }
             if (inputDirection === CONTROLLER_ENUM.LEFT && this.direction === DIRECTION_ENUM.LEFT && enemyX === this.x - 2 && enemyY === this.y) {
                 console.log('玩家朝左攻击敌人')
-                this.state = ENTITY_STATE_ENUM.ATTACK
                 return enemyId
             }
             if (inputDirection === CONTROLLER_ENUM.RIGHT && this.direction === DIRECTION_ENUM.RIGHT && enemyX === this.x + 2 && enemyY === this.y) {
                 console.log('玩家朝右攻击敌人')
-                this.state = ENTITY_STATE_ENUM.ATTACK
                 return enemyId
             }
 
@@ -401,22 +476,27 @@ export class PlayerManager extends EntityManager {
         // - 直走时修改 targetX / targetY
         // - 转身时修改 direction，并把动画状态切到 TURN_LEFT
         console.log('玩家当前位置信息', this.x, this.y)
+        EventManagerInstance.emit(EVENT_ENUM.RECORD_STEP)
         switch (inputDirection) {
             case CONTROLLER_ENUM.TOP:
                 this.targetY = this.targetY - 1
                 this.isMoving = true
+                this.showSmoke(DIRECTION_ENUM.TOP)
                 break
             case CONTROLLER_ENUM.BOTTOM:
                 this.targetY = this.targetY + 1
                 this.isMoving = true
+                this.showSmoke(DIRECTION_ENUM.BOTTOM)
                 break
             case CONTROLLER_ENUM.LEFT:
                 this.targetX = this.targetX - 1
                 this.isMoving = true
+                this.showSmoke(DIRECTION_ENUM.LEFT)
                 break
             case CONTROLLER_ENUM.RIGHT:
                 this.targetX = this.targetX + 1
                 this.isMoving = true
+                this.showSmoke(DIRECTION_ENUM.RIGHT)
                 break
             case CONTROLLER_ENUM.TURN_LEFT:
                 // 这里只负责改朝向；
@@ -452,6 +532,10 @@ export class PlayerManager extends EntityManager {
         }
 
         console.log('玩家移动目标', this.targetX, this.targetY)
+    }
+
+    showSmoke(moveDirection: DIRECTION_ENUM) {
+        EventManagerInstance.emit(EVENT_ENUM.SHOW_SMOKE, {x: this.x, y: this.y, direction: moveDirection})
     }
 
     dead(deadType: ENTITY_STATE_ENUM.DEAD | ENTITY_STATE_ENUM.AIRDEAD) {

@@ -35,8 +35,6 @@ export class TileManager extends Component {
                 this.turnAble = true
                 break
         }
-
-
         const sprite = this.addComponent(Sprite)
         sprite.spriteFrame = spriteFrame
 

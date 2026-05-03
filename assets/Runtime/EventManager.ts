@@ -20,12 +20,17 @@ class EventManager {
         });
     }
 
-    off(eventName: string, callback: Function,) {
+    off(eventName: string, callback: Function, ctx?: any) {
         if (!this.eventDic.has(eventName)) {
             return;
         }
         const callbacks = this.eventDic.get(eventName);
-        const index = callbacks?.findIndex(item => item.func === callback)
+        const index = callbacks?.findIndex(item => {
+            if (ctx === undefined) {
+                return item.func === callback;
+            }
+            return item.func === callback && item.ctx === ctx;
+        })
         if (index !== undefined && index > -1) {
             callbacks?.splice(index, 1);
         }

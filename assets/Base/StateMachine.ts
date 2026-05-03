@@ -84,7 +84,6 @@ export abstract class StateMachine extends Component {
             const params = this.params.get(paramsName)
             params.value = value
             this.run()
-
             // 所有 trigger 型参数只生效一帧/一次切换，run() 之后统一清空
             this._resetTrigger()
         }
